@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="買いたいものリスト">
+<title>買いたいものリスト</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f7f5f2; font-family: -apple-system, 'Helvetica Neue', sans-serif; }
+  ::-webkit-scrollbar { display: none; }
+  select { -webkit-appearance: none; appearance: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo, useEffect } = React;
+
+const CATEGORIES = [
+  { id: "food", label: "🥦 食品", color: "#4caf80" },
+  { id: "fashion", label: "👗 洋服", color: "#e07fa0" },
+  { id: "goods", label: "🏺 雑貨", color: "#e09b3d" },
+  { id: "hobby", label: "🎨 趣味", color: "#7b84e0" },
+  { id: "other", label: "📦 その他", color: "#90a4ae" },
+];
+
+const PRIORITIES = [
+  { id: "high", label: "高", color: "#e05252" },
+  { id: "mid", label: "中", color: "#e09b3d" },
+  { id: "low", label: "低", color: "#90a4ae" },
+];
+
+const now = new Date();
+const thisYear = now.getFullYear();
+const thisMonth = now.getMonth() + 1;
+
+function toMonthKey(y, m) {
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+function monthLabel(key) {
+  const [y, m] = key.split("-");
+  return `${y}年${Number(m)}月`;
+}
+function getMonthOptions() {
+  const opts = [];
+  for (let i = 0; i < 12; i++) {
+    let m = thisMonth + i, y = thisYear;
+    if (m > 12) { m -= 12; y += 1; }
+    opts.push({ key: toMonthKey(y, m), label: `${y}年${m}月` });
+  }
+  return opts;
+}
+
+const MONTH_OPTIONS = getMonthOptions();
+const DEFAULT_MONTH = MONTH_OPTIONS[0].key;
+
+const SAMPLE_ITEMS = [
+  { id: 1, name: "オーガニック緑茶", category: "food", price: 1200, priority: "high", bought: false, memo: "まとめ買い用", month: DEFAULT_MONTH },
+  { id: 2, name: "リネンシャツ", category: "fashion", price: 8900, priority: "mid", bought: false, memo: "", month: MONTH_OPTIONS[1]?.key || DEFAULT_MONTH },
+  { id: 3, name: "アロマキャンドル", category: "goods", price: 2500, priority: "low", bought: true, memo: "ラベンダーの香り", month: DEFAULT_MONTH },
+];
+
+const labelStyle = { display: "block", fontSize: 11, fontWeight: 700, color: "#888", marginBottom: 6, letterSpacing: 1 };
+const inputStyle = {
+  width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid #e0e0e0",
+  fontSize: 14, marginBottom: 14, outline: "none", fontFamily: "inherit", background: "#fafafa",
+};
+
+function PriorityBadge({ priority }) {
+  const p = PRIORITIES.find(p => p.id === priority);
+  return <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 20, background: p.color + "22", color: p.color }}>{p.label}</span>;
+}
+
+function ItemCard({ item, onToggle, onEdit, onDelete, fmt }) {
+  const cat = CATEGORIES.find(c => c.id === item.category);
+  return (
+    <div style={{ background: "#fff", borderRadius: 12, padding: "12px 14px", boxShadow: "0 1px 4px #0001", borderLeft: `4px solid ${cat?.color}`, opacity: item.bought ? 0.6 : 1 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <button onClick={() => onToggle(item.id)} style={{
+          width: 24, height: 24, borderRadius: "50%", flexShrink: 0,
+          border: `2px solid ${item.bought ? "#4caf80" : "#ccc"}`,
+          background: item.bought ? "#4caf80" : "transparent",
+          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", marginTop: 2,
+        }}>
+          {item.bought && <span style={{ color: "#fff", fontSize: 13, fontWeight: 700 }}>✓</span>}
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "#1a1a1a", textDecoration: item.bought ? "line-through" : "none" }}>{item.name}</span>
+            <PriorityBadge priority={item.priority} />
+          </div>
+          <div style={{ display: "flex", alignItems: "center", marginTop: 4, gap: 6 }}>
+            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: cat?.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 11, color: "#888" }}>{cat?.label}</span>
+            {item.memo && <span style={{ fontSize: 11, color: "#bbb" }}>· {item.memo}</span>}
+          </div>
+        </div>
+        <div style={{ textAlign: "right", flexShrink: 0 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1a1a" }}>{fmt(item.price)}</div>
+          <div style={{ display: "flex", gap: 4, marginTop: 4, justifyContent: "flex-end" }}>
+            <button onClick={() => onEdit(item)} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, border: "1px solid #ddd", background: "#fafafa", cursor: "pointer", color: "#555" }}>編集</button>
+            <button onClick={() => onDelete(item.id)} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, border: "1px solid #fcc", background: "#fff5f5", cursor: "pointer", color: "#e05252" }}>削除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [items, setItems] = useState(() => {
+    try { const s = localStorage.getItem("wishlist_items"); return s ? JSON.parse(s) : SAMPLE_ITEMS; } catch { return SAMPLE_ITEMS; }
+  });
+  const [nextId, setNextId] = useState(() => {
+    try { return Number(localStorage.getItem("wishlist_nextid") || "10"); } catch { return 10; }
+  });
+  const [catFilter, setCatFilter] = useState("all");
+  const [view, setView] = useState("month");
+  const [selectedMonth, setSelectedMonth] = useState(DEFAULT_MONTH);
+  const [showForm, setShowForm] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [form, setForm] = useState({ name: "", category: "food", price: "", priority: "mid", memo: "", month: DEFAULT_MONTH });
+
+  useEffect(() => {
+    try { localStorage.setItem("wishlist_items", JSON.stringify(items)); } catch {}
+  }, [items]);
+  useEffect(() => {
+    try { localStorage.setItem("wishlist_nextid", String(nextId)); } catch {}
+  }, [nextId]);
+
+  const fmt = n => "¥" + Number(n).toLocaleString();
+
+  const monthItems = useMemo(() => {
+    let base = items.filter(i => !i.bought && i.month === selectedMonth);
+    if (catFilter !== "all") base = base.filter(i => i.category === catFilter);
+    return base;
+  }, [items, selectedMonth, catFilter]);
+
+  const boughtItems = useMemo(() => {
+    let base = items.filter(i => i.bought);
+    if (catFilter !== "all") base = base.filter(i => i.category === catFilter);
+    return base;
+  }, [items, catFilter]);
+
+  const monthTotal = useMemo(() => items.filter(i => !i.bought && i.month === selectedMonth).reduce((s, i) => s + (Number(i.price) || 0), 0), [items, selectedMonth]);
+  const grandTotal = useMemo(() => items.filter(i => !i.bought).reduce((s, i) => s + (Number(i.price) || 0), 0), [items]);
+  const boughtTotal = useMemo(() => items.filter(i => i.bought).reduce((s, i) => s + (Number(i.price) || 0), 0), [items]);
+
+  const openAdd = () => {
+    setEditItem(null);
+    setForm({ name: "", category: "food", price: "", priority: "mid", memo: "", month: selectedMonth });
+    setShowForm(true);
+  };
+  const openEdit = item => {
+    setEditItem(item.id);
+    setForm({ name: item.name, category: item.category, price: item.price, priority: item.priority, memo: item.memo, month: item.month });
+    setShowForm(true);
+  };
+  const saveForm = () => {
+    if (!form.name.trim()) return;
+    if (editItem !== null) {
+      setItems(prev => prev.map(i => i.id === editItem ? { ...i, ...form, price: Number(form.price) || 0 } : i));
+    } else {
+      setItems(prev => [...prev, { id: nextId, ...form, price: Number(form.price) || 0, bought: false }]);
+      setNextId(n => n + 1);
+    }
+    setShowForm(false);
+  };
+  const toggleBought = id => setItems(prev => prev.map(i => i.id === id ? { ...i, bought: !i.bought } : i));
+  const deleteItem = id => setItems(prev => prev.filter(i => i.id !== id));
+
+  const displayItems = view === "bought" ? boughtItems : monthItems;
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#f7f5f2", paddingBottom: 100 }}>
+      {/* Header */}
+      <div style={{ background: "#1a1a1a", color: "#fff", padding: "20px 20px 16px" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto" }}>
+          <div style={{ fontSize: 11, letterSpacing: 3, color: "#aaa", marginBottom: 4 }}>MY WISHLIST</div>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>買いたいものリスト</div>
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <div style={{ flex: 1, background: "#2a2a2a", borderRadius: 10, padding: "10px 14px" }}>
+              <div style={{ fontSize: 10, color: "#888", marginBottom: 3 }}>{view === "bought" ? "購入済み合計" : `${monthLabel(selectedMonth)} 予定`}</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: view === "bought" ? "#4caf80" : "#f0c060" }}>{fmt(view === "bought" ? boughtTotal : monthTotal)}</div>
+            </div>
+            <div style={{ flex: 1, background: "#2a2a2a", borderRadius: 10, padding: "10px 14px" }}>
+              <div style={{ fontSize: 10, color: "#888", marginBottom: 3 }}>全期間 未購入合計</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: "#f0c060" }}>{fmt(grandTotal)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 480, margin: "0 auto", padding: "0 16px" }}>
+        {/* View toggle */}
+        <div style={{ display: "flex", gap: 6, marginTop: 16 }}>
+          {[["month", "📅 月別リスト"], ["bought", "✅ 購入済み"]].map(([v, label]) => (
+            <button key={v} onClick={() => setView(v)} style={{
+              flex: 1, padding: "8px", borderRadius: 10, border: "none", cursor: "pointer",
+              fontWeight: 700, fontSize: 13,
+              background: view === v ? "#1a1a1a" : "#e8e5e0",
+              color: view === v ? "#fff" : "#555",
+            }}>{label}</button>
+          ))}
+        </div>
+
+        {/* Month selector */}
+        {view === "month" && (
+          <div style={{ display: "flex", gap: 6, marginTop: 10, overflowX: "auto", paddingBottom: 4 }}>
+            {MONTH_OPTIONS.map(opt => {
+              const hasItems = items.some(i => !i.bought && i.month === opt.key);
+              return (
+                <button key={opt.key} onClick={() => setSelectedMonth(opt.key)} style={{
+                  flexShrink: 0, padding: "5px 12px", borderRadius: 20, border: "none", cursor: "pointer",
+                  fontSize: 12, fontWeight: 600, position: "relative",
+                  background: selectedMonth === opt.key ? "#1a1a1a" : hasItems ? "#e0dbd5" : "#eeecea",
+                  color: selectedMonth === opt.key ? "#fff" : hasItems ? "#333" : "#aaa",
+                }}>
+                  {opt.label}
+                  {hasItems && selectedMonth !== opt.key && (
+                    <span style={{ position: "absolute", top: 3, right: 5, width: 5, height: 5, borderRadius: "50%", background: "#f0c060" }} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Category filter */}
+        <div style={{ display: "flex", gap: 6, marginTop: 10, overflowX: "auto", paddingBottom: 4 }}>
+          {[{ id: "all", label: "すべて" }, ...CATEGORIES].map(cat => (
+            <button key={cat.id} onClick={() => setCatFilter(cat.id)} style={{
+              flexShrink: 0, padding: "5px 12px", borderRadius: 20, border: "none", cursor: "pointer",
+              fontSize: 12, fontWeight: 600,
+              background: catFilter === cat.id ? "#555" : "#e8e5e0",
+              color: catFilter === cat.id ? "#fff" : "#666",
+            }}>{cat.label}</button>
+          ))}
+        </div>
+
+        {/* Items */}
+        <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+          {displayItems.length === 0 && (
+            <div style={{ textAlign: "center", color: "#aaa", fontSize: 14, padding: "40px 0" }}>
+              アイテムがありません<br />
+              <span style={{ fontSize: 12 }}>{view === "month" ? "＋ボタンで追加しましょう" : "購入済みのアイテムはありません"}</span>
+            </div>
+          )}
+          {displayItems.map(item => (
+            <ItemCard key={item.id} item={item} onToggle={toggleBought} onEdit={openEdit} onDelete={deleteItem} fmt={fmt} />
+          ))}
+        </div>
+      </div>
+
+      {/* Add button */}
+      {view === "month" && (
+        <button onClick={openAdd} style={{
+          position: "fixed", bottom: 28, left: "50%", transform: "translateX(-50%)",
+          width: 56, height: 56, borderRadius: "50%",
+          background: "#1a1a1a", color: "#fff", fontSize: 28, border: "none",
+          cursor: "pointer", boxShadow: "0 4px 16px #0004",
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>＋</button>
+      )}
+
+      {/* Modal */}
+      {showForm && (
+        <div style={{ position: "fixed", inset: 0, background: "#0007", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 100 }}
+          onClick={() => setShowForm(false)}>
+          <div style={{ background: "#fff", borderRadius: "20px 20px 0 0", padding: "24px 20px 36px", width: "100%", maxWidth: 480, maxHeight: "90vh", overflowY: "auto" }}
+            onClick={e => e.stopPropagation()}>
+            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 16 }}>{editItem ? "アイテムを編集" : "アイテムを追加"}</div>
+
+            <label style={labelStyle}>商品名</label>
+            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="例：オーガニック緑茶" style={inputStyle} />
+
+            <label style={labelStyle}>購入予定月</label>
+            <select value={form.month} onChange={e => setForm(f => ({ ...f, month: e.target.value }))} style={inputStyle}>
+              {MONTH_OPTIONS.map(opt => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
+            </select>
+
+            <label style={labelStyle}>カテゴリ</label>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+              {CATEGORIES.map(cat => (
+                <button key={cat.id} onClick={() => setForm(f => ({ ...f, category: cat.id }))} style={{
+                  padding: "5px 12px", borderRadius: 20, border: "2px solid",
+                  borderColor: form.category === cat.id ? cat.color : "#e0e0e0",
+                  background: form.category === cat.id ? cat.color + "22" : "#fafafa",
+                  color: form.category === cat.id ? cat.color : "#777",
+                  fontWeight: 600, fontSize: 12, cursor: "pointer",
+                }}>{cat.label}</button>
+              ))}
+            </div>
+
+            <label style={labelStyle}>優先度</label>
+            <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+              {PRIORITIES.map(p => (
+                <button key={p.id} onClick={() => setForm(f => ({ ...f, priority: p.id }))} style={{
+                  flex: 1, padding: "6px", borderRadius: 10, border: "2px solid",
+                  borderColor: form.priority === p.id ? p.color : "#e0e0e0",
+                  background: form.priority === p.id ? p.color + "22" : "#fafafa",
+                  color: form.priority === p.id ? p.color : "#777",
+                  fontWeight: 700, fontSize: 13, cursor: "pointer",
+                }}>{p.label}</button>
+              ))}
+            </div>
+
+            <label style={labelStyle}>予定金額（円）</label>
+            <input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="例：1200" style={inputStyle} />
+
+            <label style={labelStyle}>メモ（任意）</label>
+            <input value={form.memo} onChange={e => setForm(f => ({ ...f, memo: e.target.value }))} placeholder="例：まとめ買い用" style={inputStyle} />
+
+            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+              <button onClick={() => setShowForm(false)} style={{ flex: 1, padding: "12px", borderRadius: 12, border: "1px solid #ddd", background: "#f5f5f5", fontWeight: 700, fontSize: 14, cursor: "pointer", color: "#555" }}>キャンセル</button>
+              <button onClick={saveForm} style={{ flex: 2, padding: "12px", borderRadius: 12, border: "none", background: form.name.trim() ? "#1a1a1a" : "#ccc", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>保存する</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
